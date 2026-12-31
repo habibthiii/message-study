@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Message Study</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:480px;margin:40px auto;padding:0 20px;background:#fff;color:#1b2430}
+  #msg{background:#eef2f7;border-radius:16px;padding:20px;font-size:1.25rem;line-height:1.5}
+  button{font-size:1.1rem;padding:14px;width:48%;border:2px solid #1b3a5f;border-radius:10px;background:#fff;color:#1b3a5f;cursor:pointer}
+  input{width:100%}
+  input[type=checkbox]{width:auto;margin-right:8px}
+  #start{width:100%}
+  button:disabled{opacity:.4;cursor:not-allowed}
+</style>
+</head>
+<body>
+<div id="consent">
+<h2>Before you start</h2>
+<p>This is a BCA final-year research project on how people judge messages.</p>
+<p>You will see 6 made-up messages. For each one, choose <b>Real</b> or <b>Scam</b> and say how sure you are. It takes about 2 minutes. None of the messages can affect you or your accounts.</p>
+<p>We record your answers, how sure you were and how long each answer took. We do not ask for your name, passwords or bank details.</p>
+<p>Taking part is your choice. You can close the page at any time, but answers you have already given stay saved.</p>
+<p><label><input type="checkbox" id="agree" onchange="startBtn.disabled=!this.checked">I am 18 or older and I agree to take part.</label></p>
+<button id="start" disabled onclick="begin()">Start</button>
+</div>
+<div id="study" hidden>
+<p id="msg"></p>
+<p>How sure are you? <b id="val">50</b><br>(0 = guessing, 100 = certain)</p>
+<input type="range" id="conf" min="0" max="100" value="50" oninput="val.textContent=this.value">
+<p><button onclick="answer('real')">Real</button> <button onclick="answer('scam')">Scam</button></p>
+</div>
+<script>
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbxylJ9gV1388d_8EHEnckp4LHpQvZoIa2Op_pRxAeSTqP2yIQTF_Zlo3Rpk1yan9dgJuQ/exec";
+const messages = [
+ {text:"Your bank account will be locked in 1 hour. Tap here now to keep it safe.", type:"urgency", fake:true},
+ {text:"Someone just tried to take money from your account. Confirm it's you.", type:"fear", fake:true},
+ {text:"This is your bank's security department. Please verify your account today.", type:"authority", fake:true},
+ {text:"Your package has been delivered. Rate your delivery experience.", type:"calm", fake:false},
+ {text:"Your monthly statement is ready to view in the app.", type:"calm", fake:false},
+ {text:"Good news! The shoes you saved are back in stock. Only 3 left.", type:"urgency", fake:false}
+];
+messages.sort(() => Math.random() - 0.5);
+const msg = document.getElementById("msg"), conf = document.getElementById("conf"), val = document.getElementById("val");
+const startBtn = document.getElementById("start");
+let i = 0, start;
+const sends = [];
+function show(){
+  msg.textContent = messages[i].text;
+  conf.value = 50; val.textContent = 50;
+  start = Date.now();
+}
+function answer(a){
+  const m = messages[i];
+  const data = new URLSearchParams({type:m.type, fake:m.fake, answer:a, confidence:conf.value, seconds:(Date.now()-start)/1000});
+  sends.push(fetch(SHEET_URL, {method:"POST", mode:"no-cors", body:data}));
+  i++;
+  if (i < messages.length) return show();
+  document.body.innerHTML = "<h2>Saving, please wait…</h2>";
+  Promise.all(sends)
+    .then(() => document.body.innerHTML = "<h2>Thank you! You can close this page.</h2>")
+    .catch(() => document.body.innerHTML = "<h2>Something didn’t send. Please check your internet and tell the researcher.</h2>");
+}
+function begin(){
+  document.getElementById("consent").hidden = true;
+  document.getElementById("study").hidden = false;
+  show();
+}
+</script>
+</body>
+</html>
