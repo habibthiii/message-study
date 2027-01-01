@@ -12,6 +12,8 @@
   input[type=checkbox]{width:auto;margin-right:8px}
   #start{width:100%}
   button:disabled{opacity:.4;cursor:not-allowed}
+  .score{font-size:2rem;font-weight:bold;margin:10px 0}
+  .note{background:#eef2f7;border-radius:12px;padding:14px;margin-top:20px}
 </style>
 </head>
 <body>
@@ -45,20 +47,46 @@ const msg = document.getElementById("msg"), conf = document.getElementById("conf
 const startBtn = document.getElementById("start");
 let i = 0, start;
 const sends = [];
+const results = [];   // new: remembers each answer for the result screen
 function show(){
   msg.textContent = messages[i].text;
   conf.value = 50; val.textContent = 50;
   start = Date.now();
 }
+function showResults(){
+  const total = results.length;
+  const right = results.filter(r => r.correct).length;
+  // "fooled" = a scam message that the person called Real
+  const fooled = {};
+  results.forEach(r => {
+    if (r.fake && r.answer === "real") fooled[r.type] = (fooled[r.type] || 0) + 1;
+  });
+  const most = Math.max(0, ...Object.values(fooled));
+  let fooledText;
+  if (most === 0) {
+    fooledText = "None of the scam messages fooled you. Well done!";
+  } else {
+    const names = Object.keys(fooled).filter(t => fooled[t] === most);
+    fooledText = "The message type that fooled you most: <b>" + names.join(" and ") + "</b>.";
+  }
+  document.body.innerHTML =
+    "<h2>Thank you!</h2>" +
+    "<p>Your score:</p>" +
+    "<p class='score'>" + right + " out of " + total + " right</p>" +
+    "<p>" + fooledText + "</p>" +
+    "<p class='note'>All the messages in this study were made up. None of them came from a real bank, company or person.</p>" +
+    "<p>You can close this page now.</p>";
+}
 function answer(a){
   const m = messages[i];
   const data = new URLSearchParams({type:m.type, fake:m.fake, answer:a, confidence:conf.value, seconds:(Date.now()-start)/1000});
   sends.push(fetch(SHEET_URL, {method:"POST", mode:"no-cors", body:data}));
+  results.push({type:m.type, fake:m.fake, answer:a, correct:(a === "scam") === m.fake});
   i++;
   if (i < messages.length) return show();
   document.body.innerHTML = "<h2>Saving, please wait…</h2>";
   Promise.all(sends)
-    .then(() => document.body.innerHTML = "<h2>Thank you! You can close this page.</h2>")
+    .then(() => showResults())
     .catch(() => document.body.innerHTML = "<h2>Something didn’t send. Please check your internet and tell the researcher.</h2>");
 }
 function begin(){
